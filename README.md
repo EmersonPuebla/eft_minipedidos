@@ -1285,8 +1285,7 @@ KAFKA_BOOTSTRAP_SERVERS=localhost:29092 KAFKA_REPLICAS=3 ./mvnw spring-boot:run
 
 ### 12.6 Documentación
 
-La guía condensada de la P3 está en [`context/p3/material/GUIA_P3.md`](context/p3/material/GUIA_P3.md).
-El estado y plan de cierre de P3/EFT está en [`context/PENDIENTES_P3_EFT.md`](context/PENDIENTES_P3_EFT.md).
+La documentación de apoyo y las guías de despliegue se mantienen fuera del repositorio.
 
 ---
 

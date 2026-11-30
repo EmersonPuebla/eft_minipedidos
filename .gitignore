@@ -41,3 +41,6 @@ context/**/*.pptx
 
 # Frontend Angular (se publica en repo separado)
 /frontend/
+
+# Guias y material local (no versionado)
+/context/
