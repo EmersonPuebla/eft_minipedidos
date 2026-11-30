@@ -382,3 +382,30 @@ spring.jpa.hibernate.ddl-auto=update
 - [ ] README de ambos repos.
 - [ ] Video individual grabado y subido.
 - [ ] Enlaces enviados a AVA y al correo.
+
+---
+
+## 9. Repositorios y estado de verificación
+
+| Componente | Repositorio |
+|---|---|
+| P3 (backend Rabbit + Kafka) | <https://github.com/EmersonPuebla/p3_minipedidos> |
+| EFT backend | <https://github.com/EmersonPuebla/eft_minipedidos> |
+| EFT frontend Angular | <https://github.com/EmersonPuebla/eft_minipedidos_frontend> |
+
+Verificado en este entorno:
+
+- [x] `./mvnw clean verify` → 38 tests, BUILD SUCCESS.
+- [x] `pnpm build` → bundle Angular generado sin errores.
+- [x] Backend arranca con H2 y sin Rabbit/Kafka.
+- [x] `GET /api/pedidos`, `/api/db/pedidos`, `/api/eventos`, `/api/salud` → 200.
+- [x] `POST /api/db/pedidos` sin JWT → 401 (Spring Security activo).
+- [x] `/` y `/admin/index.html` → 200.
+
+Pendiente de probar con Docker/Keycloak real:
+
+- [ ] `docker compose -f docker-compose-eft.yml up -d` (3 Rabbit + 3 ZK + 3 Kafka + Postgres + Keycloak).
+- [ ] Login en Angular y escritura con JWT de Keycloak.
+- [ ] Persistencia real en PostgreSQL (o Neon).
+- [ ] Consumer lag con los dos grupos (`minipedidos-kafka-consumidores`, `minipedidos-alertas-consumidores`).
+- [ ] Video de defensa.
