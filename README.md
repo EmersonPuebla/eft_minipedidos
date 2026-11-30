@@ -1204,3 +1204,81 @@ Elimina el volumen de RabbitMQ. Para limpiar solo la aplicación, reinicia el pr
 ### Métricas sin respuesta de Management
 
 Si `gestionDisponible` es `false`, la aplicación intenta el fallback por `AmqpAdmin`. Verifica `rabbitmq.management.url`, usuario y contraseña, y que el puerto `15672` esté accesible.
+
+---
+
+## 12. Apache Kafka (Parcial 3 y EFT)
+
+La aplicación integra Kafka sin reemplazar RabbitMQ: RabbitMQ sigue siendo el flujo transaccional de pedidos y Kafka difunde los eventos para analítica y monitoreo.
+
+### 12.1 Topología
+
+| Elemento | Valor |
+|---|---|
+| Tópico de pedidos | `pedidos-creados` |
+| Tópico de errores | `pedidos-alertas` |
+| Particiones | 3 |
+| Réplicas | 1 (P3) / 3 (EFT) |
+| Grupo consumidor | `minipedidos-kafka-consumidores` |
+| Concurrencia | 2 hilos |
+| Retención | 7 días (`604800000` ms) |
+| Cleanup policy | `delete` |
+
+### 12.2 Flujo
+
+1. `POST /api/pedidos` publica en RabbitMQ.
+2. `KafkaPedidoProducer` publica `PEDIDO_CREADO` en `pedidos-creados` con clave `pedidoId`.
+3. `KafkaPedidoConsumer` deserializa el DTO `PedidoEvento`, valida, registra partición/offset/hilo y confirma el offset.
+4. En error permanente o reintentos agotados en RabbitMQ, se publica `PEDIDO_ERROR` en `pedidos-alertas`.
+5. Si el consumidor Kafka falla 3 veces, deriva el evento a `pedidos-alertas`, lo registra y confirma para evitar un bucle.
+
+### 12.3 Puesta en marcha
+
+```bash
+docker compose up -d
+./scripts/configurar-kafka.sh
+./mvnw spring-boot:run
+./scripts/verificar-kafka.sh
+```
+
+| Servicio | URL |
+|---|---|
+| Panel Kafka | <http://localhost:8080/admin/index.html> |
+| Kafka UI | <http://localhost:8081> |
+| API admin | `http://localhost:8080/api/admin/kafka` |
+
+Token de laboratorio: `minipedidos-admin` (`MINIPEDIDOS_ADMIN_TOKEN`).
+
+### 12.4 API administrativa
+
+| Método | Ruta | Uso |
+|---|---|---|
+| GET | `/api/admin/kafka/estado` | conectividad |
+| GET | `/api/admin/kafka/topicos` | listar tópicos |
+| GET | `/api/admin/kafka/topicos/{nombre}` | particiones, líder, réplicas, ISR |
+| GET | `/api/admin/kafka/topicos/{nombre}/configuracion` | retención y políticas |
+| POST | `/api/admin/kafka/topicos` | crear tópico |
+| DELETE | `/api/admin/kafka/topicos/{nombre}` | eliminar tópico |
+| PUT | `/api/admin/kafka/topicos/{nombre}/retencion` | cambiar retención |
+| PUT | `/api/admin/kafka/topicos/{nombre}/configuracion` | cambios avanzados |
+| GET | `/api/admin/kafka/brokers` | brokers y controller |
+| GET | `/api/admin/kafka/grupos` | consumer groups |
+| GET | `/api/admin/kafka/grupos/{grupo}` | miembros, offsets y lag |
+| POST | `/api/kafka/prueba` | publicar evento directo sin RabbitMQ |
+
+Las escrituras requieren el encabezado `X-Admin-Token`.
+
+### 12.5 Clúster EFT
+
+`docker-compose-eft.yml` levanta 3 RabbitMQ, 3 ZooKeeper, 3 brokers Kafka y Kafka UI:
+
+```bash
+docker compose -f docker-compose-eft.yml up -d
+KAFKA_BOOTSTRAP_SERVERS=localhost:29092 KAFKA_REPLICAS=3 ./mvnw spring-boot:run
+```
+
+### 12.6 Documentación
+
+La guía condensada de la P3 está en [`context/p3/material/GUIA_P3.md`](context/p3/material/GUIA_P3.md).
+El estado y plan de cierre de P3/EFT está en [`context/PENDIENTES_P3_EFT.md`](context/PENDIENTES_P3_EFT.md).
+

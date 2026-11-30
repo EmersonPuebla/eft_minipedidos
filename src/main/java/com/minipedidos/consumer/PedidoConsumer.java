@@ -6,6 +6,7 @@ import com.minipedidos.exception.ErrorPermanenteException;
 import com.minipedidos.exception.ErrorTemporalException;
 import com.minipedidos.model.Pedido;
 import com.minipedidos.model.PoliticaReintentos;
+import com.minipedidos.producer.KafkaPedidoProducer;
 import com.minipedidos.service.EventoService;
 import com.minipedidos.service.PedidoStore;
 import com.minipedidos.service.PedidoValidator;
@@ -51,6 +52,7 @@ public class PedidoConsumer {
     private final ReintentoService reintentoService;
     private final EventoService eventos;
     private final PedidoStore pedidos;
+    private final KafkaPedidoProducer kafkaProducer;
     private final long delayMs;
 
     /**
@@ -67,6 +69,7 @@ public class PedidoConsumer {
             ReintentoService reintentoService,
             EventoService eventos,
             PedidoStore pedidos,
+            KafkaPedidoProducer kafkaProducer,
             @Value("${demo.procesamiento.delay-ms:800}") long delayMs) {
 
         this.objectMapper = objectMapper;
@@ -76,6 +79,7 @@ public class PedidoConsumer {
         this.reintentoService = reintentoService;
         this.eventos = eventos;
         this.pedidos = pedidos;
+        this.kafkaProducer = kafkaProducer;
         this.delayMs = Math.max(0, delayMs);
     }
 
@@ -153,6 +157,8 @@ public class PedidoConsumer {
                     "Pedido #" + pedido.getPedidoId() + " procesado y confirmado (ACK)",
                     datos(pedido, messageId, cola, consumidor, reintento, null));
 
+            kafkaProducer.publicarProcesado(pedido);
+
         } catch (ErrorPermanenteException e) {
             manejarPermanente(message, channel, deliveryTag, pedido, messageId,
                     cola, consumidor, reintento, e);
@@ -198,6 +204,10 @@ public class PedidoConsumer {
                         + " rechazado sin requeue -> DLQ",
                 datos(pedido, messageId, cola, consumidor, reintento,
                         error.getMessage()));
+
+        if (pedido != null) {
+            kafkaProducer.publicarAlerta(pedido, error.getMessage());
+        }
     }
 
     private void manejarTemporal(
@@ -241,6 +251,8 @@ public class PedidoConsumer {
                         datos(pedido, messageId, cola, consumidor, reintento,
                                 error.getMessage()));
 
+                kafkaProducer.publicarReintento(pedido, error.getMessage());
+
             } catch (Exception falloReintento) {
                 // Si no se pudo publicar el reintento, mandamos el original a DLQ.
                 manejarPermanente(message, channel, deliveryTag, pedido, messageId,
@@ -265,6 +277,9 @@ public class PedidoConsumer {
                             + " agoto " + max + " reintento(s) -> DLQ",
                     datos(pedido, messageId, cola, consumidor, reintento,
                             error.getMessage()));
+
+            kafkaProducer.publicarAlerta(pedido,
+                    "Reintentos agotados: " + error.getMessage());
         }
     }
 

@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Datos locales y material binario de contexto
+/data/
+*.log
+context/**/*.pdf
+context/**/*.docx
+context/**/*.pptx

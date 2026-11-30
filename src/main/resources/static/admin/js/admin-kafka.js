@@ -1,0 +1,327 @@
+/*
+ * MiniPedidos - Panel de administracion de Apache Kafka.
+ * Operaciones: topicos (listar, consultar, crear, eliminar, configuracion,
+ * retencion), brokers y consumer groups con lag.
+ */
+"use strict";
+
+document.addEventListener("DOMContentLoaded", () => {
+    const API = "/api/admin/kafka";
+
+    const formulario = document.getElementById("form-administracion");
+    const operacion = document.getElementById("operacion");
+    const grupoTopico = document.getElementById("grupo-topico");
+    const grupoParticiones = document.getElementById("grupo-particiones");
+    const grupoReplicas = document.getElementById("grupo-replicas");
+    const grupoRetencion = document.getElementById("grupo-retencion");
+    const grupoGrupo = document.getElementById("grupo-grupo");
+    const grupoAutorizacion = document.getElementById("grupo-autorizacion");
+    const nombreTopico = document.getElementById("topico");
+    const particiones = document.getElementById("particiones");
+    const replicas = document.getElementById("replicas");
+    const retencion = document.getElementById("retencion");
+    const grupoConsumidores = document.getElementById("grupo-consumidores");
+    const tokenAdmin = document.getElementById("token-admin");
+    const boton = document.getElementById("btn-ejecutar");
+    const estado = document.getElementById("estado-operacion");
+    const cabecera = document.getElementById("cabecera-tabla");
+    const cuerpoTabla = document.getElementById("cuerpo-resultados");
+    const detalle = document.getElementById("detalle-resultados");
+    const puntoKafka = document.getElementById("punto-kafka");
+    const estadoKafka = document.getElementById("estado-kafka");
+    const bootstrapServers = document.getElementById("bootstrap-servers");
+
+    const OPERACIONES_ESCRITURA = ["crear", "retencion", "eliminar"];
+
+    function actualizarFormulario() {
+        const seleccion = operacion.value;
+        const esCreacion = seleccion === "crear";
+        const esRetencion = seleccion === "retencion";
+        const usaTopico = ["consultar", "configuracion", "crear", "retencion", "eliminar"]
+            .includes(seleccion);
+
+        grupoTopico.hidden = !usaTopico;
+        grupoParticiones.hidden = !esCreacion;
+        grupoReplicas.hidden = !esCreacion;
+        grupoRetencion.hidden = !esRetencion;
+        grupoGrupo.hidden = seleccion !== "grupo";
+        grupoAutorizacion.hidden = !OPERACIONES_ESCRITURA.includes(seleccion);
+
+        nombreTopico.required = usaTopico;
+        particiones.required = esCreacion;
+        replicas.required = esCreacion;
+        retencion.required = esRetencion;
+        grupoConsumidores.required = seleccion === "grupo";
+        tokenAdmin.required = OPERACIONES_ESCRITURA.includes(seleccion);
+
+        tokenAdmin.value = "";
+        cuerpoTabla.replaceChildren();
+        detalle.textContent = "";
+        estado.className = "";
+        estado.textContent = "Operación lista para ejecutar.";
+        cabeceraDe("Entidad", "Detalle", "Valor");
+    }
+
+    function cabeceraDe(a, b, c) {
+        cabecera.replaceChildren();
+        for (const texto of [a, b, c]) {
+            const th = document.createElement("th");
+            th.textContent = texto;
+            cabecera.appendChild(th);
+        }
+    }
+
+    function agregarFila(a, b, c) {
+        const fila = document.createElement("tr");
+        for (const valor of [a, b, c]) {
+            const celda = document.createElement("td");
+            celda.textContent = valor === null || valor === undefined ? "—" : String(valor);
+            fila.appendChild(celda);
+        }
+        cuerpoTabla.appendChild(fila);
+    }
+
+    async function leerRespuesta(respuesta) {
+        const tipo = respuesta.headers.get("Content-Type") || "";
+        const datos = tipo.includes("application/json")
+            ? await respuesta.json()
+            : { error: await respuesta.text() };
+
+        if (!respuesta.ok) {
+            let mensaje = `Error HTTP ${respuesta.status}`;
+            if (datos && datos.error) {
+                mensaje = datos.error;
+            } else if (respuesta.status === 404) {
+                mensaje = "El tópico o grupo no existe.";
+            } else if (respuesta.status === 403) {
+                mensaje = "Token administrativo incorrecto.";
+            } else if (respuesta.status === 409) {
+                mensaje = "El tópico ya existe.";
+            } else if (respuesta.status === 503) {
+                mensaje = "Kafka no está disponible.";
+            }
+            throw new Error(mensaje);
+        }
+        return datos;
+    }
+
+    async function consultarGET(ruta) {
+        const respuesta = await fetch(ruta, {
+            method: "GET",
+            headers: { Accept: "application/json" },
+            cache: "no-store"
+        });
+        return leerRespuesta(respuesta);
+    }
+
+    function obtenerNombreTopico() {
+        const nombre = nombreTopico.value.trim();
+        if (!/^[a-zA-Z0-9._-]{1,249}$/.test(nombre) || nombre === "." || nombre === "..") {
+            throw new Error("Nombre de tópico no válido.");
+        }
+        return nombre;
+    }
+
+    function obtenerToken() {
+        const token = tokenAdmin.value.trim();
+        if (!token) {
+            throw new Error("Debe ingresar el token administrativo.");
+        }
+        return token;
+    }
+
+    function validarEntero(valor, minimo, maximo, mensaje) {
+        const numero = Number(valor);
+        if (!Number.isInteger(numero) || numero < minimo || numero > maximo) {
+            throw new Error(mensaje);
+        }
+        return numero;
+    }
+
+    async function crearTopico() {
+        const nombre = obtenerNombreTopico();
+        const cantidad = validarEntero(particiones.value, 1, 20,
+            "Las particiones deben estar entre 1 y 20.");
+        const factor = validarEntero(replicas.value, 1, 3,
+            "El factor de replicación debe estar entre 1 y 3.");
+
+        const respuesta = await fetch(`${API}/topicos`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-Admin-Token": obtenerToken()
+            },
+            body: JSON.stringify({
+                nombre,
+                particiones: cantidad,
+                replicas: factor
+            }),
+            cache: "no-store"
+        });
+        return leerRespuesta(respuesta);
+    }
+
+    async function modificarRetencion() {
+        const nombre = obtenerNombreTopico();
+        const dias = validarEntero(retencion.value, 1, 365,
+            "La retención debe estar entre 1 y 365 días.");
+
+        const respuesta = await fetch(`${API}/topicos/${encodeURIComponent(nombre)}/retencion`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-Admin-Token": obtenerToken()
+            },
+            body: JSON.stringify({ dias }),
+            cache: "no-store"
+        });
+        return leerRespuesta(respuesta);
+    }
+
+    async function eliminarTopico() {
+        const nombre = obtenerNombreTopico();
+        if (!window.confirm(`¿Eliminar el tópico "${nombre}"? Esta acción no se puede deshacer.`)) {
+            return null;
+        }
+        const respuesta = await fetch(`${API}/topicos/${encodeURIComponent(nombre)}`, {
+            method: "DELETE",
+            headers: {
+                Accept: "application/json",
+                "X-Admin-Token": obtenerToken()
+            },
+            cache: "no-store"
+        });
+        return leerRespuesta(respuesta);
+    }
+
+    async function ejecutarOperacion(evento) {
+        evento.preventDefault();
+        const seleccion = operacion.value;
+        if (!formulario.reportValidity()) {
+            return;
+        }
+
+        boton.disabled = true;
+        estado.className = "";
+        estado.textContent = OPERACIONES_ESCRITURA.includes(seleccion)
+            ? "Modificando Kafka…"
+            : "Consultando Kafka…";
+        cuerpoTabla.replaceChildren();
+        detalle.textContent = "";
+
+        try {
+            if (seleccion === "listar") {
+                cabeceraDe("Tópico", "Particiones", "Estado");
+                const nombres = await consultarGET(`${API}/topicos`);
+                for (const nombre of nombres) {
+                    agregarFila(nombre, "—", "disponible");
+                }
+                estado.textContent = `${nombres.length} tópicos encontrados.`;
+                detalle.textContent = JSON.stringify(nombres, null, 2);
+            } else if (seleccion === "consultar") {
+                cabeceraDe("Tópico / partición", "Líder · réplicas", "ISR");
+                const datos = await consultarGET(
+                    `${API}/topicos/${encodeURIComponent(obtenerNombreTopico())}`);
+                for (const p of datos.particiones) {
+                    agregarFila(
+                        `${datos.nombre} · P${p.particion}`,
+                        `Líder ${p.lider} · réplicas ${p.replicas.join(", ")}`,
+                        p.isr.join(", "));
+                }
+                estado.textContent = `${datos.nombre}: ${datos.cantidadParticiones} particiones.`;
+                detalle.textContent = JSON.stringify(datos, null, 2);
+            } else if (seleccion === "configuracion") {
+                cabeceraDe("Tópico", "Configuración", "Valor");
+                const nombre = obtenerNombreTopico();
+                const datos = await consultarGET(
+                    `${API}/topicos/${encodeURIComponent(nombre)}/configuracion`);
+                for (const [clave, valor] of Object.entries(datos)) {
+                    agregarFila(nombre, clave, valor);
+                }
+                estado.textContent = `Configuración de ${nombre} consultada.`;
+                detalle.textContent = JSON.stringify(datos, null, 2);
+            } else if (seleccion === "crear") {
+                cabeceraDe("Tópico", "Particiones", "Réplicas");
+                const datos = await crearTopico();
+                agregarFila(datos.nombre, datos.particiones, datos.replicas);
+                estado.textContent = datos.mensaje || `Tópico ${datos.nombre} creado.`;
+                detalle.textContent = JSON.stringify(datos, null, 2);
+            } else if (seleccion === "retencion") {
+                cabeceraDe("Tópico", "Retención", "Milisegundos");
+                const datos = await modificarRetencion();
+                if (datos) {
+                    agregarFila(datos.nombre, `${datos.retencionDias} días`, datos.retencionMs);
+                    estado.textContent = datos.mensaje;
+                    detalle.textContent = JSON.stringify(datos, null, 2);
+                }
+            } else if (seleccion === "eliminar") {
+                cabeceraDe("Tópico", "Acción", "Resultado");
+                const datos = await eliminarTopico();
+                if (datos) {
+                    agregarFila(datos.nombre, "deleteTopics", datos.mensaje);
+                    estado.textContent = datos.mensaje;
+                    detalle.textContent = JSON.stringify(datos, null, 2);
+                }
+            } else if (seleccion === "grupos") {
+                cabeceraDe("Grupo", "Estado", "Simple");
+                const datos = await consultarGET(`${API}/grupos`);
+                for (const g of datos) {
+                    agregarFila(g.grupo, g.estado, g.simple ? "sí" : "no");
+                }
+                estado.textContent = `${datos.length} consumer groups encontrados.`;
+                detalle.textContent = JSON.stringify(datos, null, 2);
+            } else if (seleccion === "grupo") {
+                cabeceraDe("Tópico / partición", "Offset actual / fin", "Lag");
+                const grupo = grupoConsumidores.value.trim();
+                if (!grupo) {
+                    throw new Error("Debe indicar el grupo de consumidores.");
+                }
+                const datos = await consultarGET(`${API}/grupos/${encodeURIComponent(grupo)}`);
+                for (const p of datos.particiones) {
+                    agregarFila(
+                        `${p.topico} · P${p.particion}`,
+                        `${p.currentOffset} / ${p.logEndOffset}`,
+                        p.lag);
+                }
+                estado.textContent = `${grupo}: ${datos.cantidadMiembros} miembro(s), lag total ${datos.lagTotal}.`;
+                detalle.textContent = JSON.stringify(datos, null, 2);
+            } else if (seleccion === "brokers") {
+                cabeceraDe("Broker", "Host", "Rack");
+                const datos = await consultarGET(`${API}/brokers`);
+                for (const b of datos.brokers) {
+                    agregarFila(b.id, `${b.host}:${b.puerto}`, b.rack || "—");
+                }
+                estado.textContent = `${datos.cantidadBrokers} brokers · controller ${datos.controller} · ${datos.clusterId}`;
+                detalle.textContent = JSON.stringify(datos, null, 2);
+            }
+            estado.className = "mensaje-exito";
+        } catch (error) {
+            estado.textContent = error.message;
+            estado.className = "mensaje-error";
+        } finally {
+            tokenAdmin.value = "";
+            boton.disabled = false;
+        }
+    }
+
+    async function cargarEstado() {
+        try {
+            const datos = await consultarGET(`${API}/estado`);
+            puntoKafka.className = datos.conectado ? "punto ok" : "punto error";
+            estadoKafka.textContent = datos.conectado
+                ? `Kafka conectado · ${datos.topicos} tópicos`
+                : "Kafka no disponible";
+            bootstrapServers.textContent = datos.bootstrapServers;
+        } catch (error) {
+            puntoKafka.className = "punto error";
+            estadoKafka.textContent = "Kafka no disponible";
+        }
+    }
+
+    operacion.addEventListener("change", actualizarFormulario);
+    formulario.addEventListener("submit", ejecutarOperacion);
+    actualizarFormulario();
+    cargarEstado();
+});

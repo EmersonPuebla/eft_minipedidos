@@ -1,6 +1,7 @@
 package com.minipedidos.service;
 
 import com.minipedidos.model.Pedido;
+import com.minipedidos.producer.KafkaPedidoProducer;
 import com.minipedidos.producer.PedidoProducer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,15 +30,18 @@ public class PedidoService {
 
     private final PedidoStore store;
     private final PedidoProducer producer;
+    private final KafkaPedidoProducer kafkaProducer;
     private final EventoService eventos;
 
     public PedidoService(
             PedidoStore store,
             PedidoProducer producer,
+            KafkaPedidoProducer kafkaProducer,
             EventoService eventos) {
 
         this.store = store;
         this.producer = producer;
+        this.kafkaProducer = kafkaProducer;
         this.eventos = eventos;
     }
 
@@ -58,6 +62,11 @@ public class PedidoService {
             String messageId = producer.enviarPedido(pedido);
             pedido.setMessageId(messageId);
             store.guardar(pedido);
+
+            // Integracion P3: el mismo pedido se difunde como evento Kafka.
+            // El productor no propaga errores para no romper el flujo RabbitMQ.
+            kafkaProducer.publicarPedido(pedido);
+
             return pedido.copia();
         } catch (RuntimeException e) {
             store.actualizar(id, actual -> {
@@ -65,6 +74,8 @@ public class PedidoService {
                 actual.setUltimoError("No se pudo publicar en RabbitMQ: " + e.getMessage());
             });
             log.error("No se pudo publicar el pedido {}: {}", id, e.getMessage());
+            kafkaProducer.publicarAlerta(pedido,
+                    "No se pudo publicar en RabbitMQ: " + e.getMessage());
             throw e;
         }
     }
