@@ -365,10 +365,21 @@ spring.jpa.hibernate.ddl-auto=update
 ## 8. Checklist final de entrega
 
 ### P3
-- [ ] Compose P3 probado.
-- [ ] Tópicos, productor, consumidor, admin y lag demostrados.
-- [ ] `clean verify` OK.
-- [ ] Repo y enlace enviados.
+- [x] Compose P3 probado (equivalente con Podman y red host; ver `docs/VERIFICACION_P3.md`).
+- [x] Tópicos, productor, consumidor, admin y lag demostrados.
+- [x] `clean verify` OK (38 tests).
+- [ ] Repo y enlace enviados (el repo ya está publicado en GitHub).
+
+### 1.5 Resultado de la verificación (30-11-2026)
+
+- Pedido normal 1001 → `PROCESADO` y evento `PEDIDO_PROCESADO`.
+- Pedido con cliente `error` 1002 → `FALLIDO`, NACK sin requeue y 1 mensaje en `pedidos.dlq`.
+- Pedido `TEMPORAL` 1003 → reintento 1/3 y luego `PROCESADO`.
+- Kafka: `pedidos-creados` y `pedidos-alertas` con 3 particiones y retención 7 días.
+- Consumer groups: `minipedidos-kafka-consumidores` (2 miembros, lag 0) y `minipedidos-alertas-consumidores` (lag 0).
+- Admin: crear tópico 201, retención 3 días → `259200000`, eliminar 200, sin token 403.
+- Panel Kafka `/admin/index.html` → 200.
+- Evidencia completa en `docs/VERIFICACION_P3.md`.
 
 ### EFT
 - [ ] Backend compila y tests OK.
