@@ -1282,3 +1282,52 @@ KAFKA_BOOTSTRAP_SERVERS=localhost:29092 KAFKA_REPLICAS=3 ./mvnw spring-boot:run
 La guía condensada de la P3 está en [`context/p3/material/GUIA_P3.md`](context/p3/material/GUIA_P3.md).
 El estado y plan de cierre de P3/EFT está en [`context/PENDIENTES_P3_EFT.md`](context/PENDIENTES_P3_EFT.md).
 
+---
+
+## 13. EFT: Angular, Keycloak y PostgreSQL
+
+La rama/repositorio EFT agrega:
+
+- Frontend Angular en `frontend/` con login Keycloak y panel de pedidos/admin.
+- Spring Security como resource server JWT (`SecurityConfig`).
+- PostgreSQL con entidad/repositorio/CRUD (`PedidoEntity`, `PedidoRepository`, `PedidoDbService`, `/api/db/pedidos`).
+- `keycloak/realm-minipedidos.json` con roles `ADMIN` y `ESTUDIANTE`.
+- Keycloak y PostgreSQL en `docker-compose-eft.yml`.
+
+### Arranque EFT
+
+```bash
+docker compose -f docker-compose-eft.yml up -d
+KAFKA_BOOTSTRAP_SERVERS=localhost:29092 KAFKA_REPLICAS=3 ./mvnw spring-boot:run
+```
+
+En otra terminal:
+
+```bash
+cd frontend
+pnpm install
+pnpm start
+```
+
+| Servicio | URL | Credenciales |
+|---|---|---|
+| Angular | <http://localhost:4200> | `admin` / `admin` |
+| Keycloak | <http://localhost:8180> | `admin` / `admin` |
+| PostgreSQL | `localhost:5432/minipedidos` | `minipedidos` / `minipedidos` |
+| Kafka UI | <http://localhost:8081> | — |
+| RabbitMQ | <http://localhost:15672> | `guest` / `guest` |
+
+Para usar Neon u otro PostgreSQL cloud, definir `DB_URL`, `DB_USER` y `DB_PASSWORD`; el resto de la configuración no cambia.
+
+### Seguridad
+
+- `jwk-set-uri` se usa en lugar de `issuer-uri` para que la aplicación arranque aunque Keycloak no esté disponible.
+- Las lecturas `GET /api/**` son públicas para facilitar la demo; las escrituras y `/api/admin/**` requieren JWT con rol `ADMIN`.
+- El panel Kafka conserva el token `X-Admin-Token`; si hay JWT con `ROLE_ADMIN`, el token no es obligatorio.
+
+### Frontend
+
+Repositorio: <https://github.com/EmersonPuebla/eft_minipedidos_frontend>
+
+El frontend se publica como repositorio separado; este backend solo expone la API y los paneles vanilla de respaldo.
+

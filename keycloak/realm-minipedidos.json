@@ -1,0 +1,66 @@
+{
+  "realm": "minipedidos",
+  "enabled": true,
+  "displayName": "MiniPedidos EFT",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "roles": {
+    "realm": [
+      { "name": "ADMIN", "description": "Administrador de MiniPedidos" },
+      { "name": "ESTUDIANTE", "description": "Usuario de laboratorio" }
+    ]
+  },
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@minipedidos.local",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "MiniPedidos",
+      "credentials": [
+        { "type": "password", "value": "admin", "temporary": false }
+      ],
+      "realmRoles": ["ADMIN", "ESTUDIANTE"]
+    },
+    {
+      "username": "estudiante",
+      "enabled": true,
+      "email": "estudiante@minipedidos.local",
+      "emailVerified": true,
+      "firstName": "Estudiante",
+      "lastName": "Duoc",
+      "credentials": [
+        { "type": "password", "value": "estudiante", "temporary": false }
+      ],
+      "realmRoles": ["ESTUDIANTE"]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "minipedidos-frontend",
+      "name": "MiniPedidos Angular",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*",
+        "http://localhost:8080/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200",
+        "http://localhost:8080"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      }
+    }
+  ]
+}

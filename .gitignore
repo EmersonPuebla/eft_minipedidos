@@ -38,3 +38,6 @@ build/
 context/**/*.pdf
 context/**/*.docx
 context/**/*.pptx
+
+# Frontend Angular (se publica en repo separado)
+/frontend/

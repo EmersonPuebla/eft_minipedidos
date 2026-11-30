@@ -11,7 +11,7 @@
 | Entrega | Estado | Riesgo principal |
 |---|---|---|
 | **P3 (EP5)** | Código completo; falta ejecutar con Docker/Kafka y generar evidencias | Que no se alcance a probar el flujo real |
-| **EFT** | Backend Rabbit+Kafka listo; faltan Angular, IDaaS/JWT y BD cloud | Tiempo para integrar los 3 bloques |
+| **EFT** | Backend + Angular + Keycloak + PostgreSQL implementados; falta probar todo junto y grabar la defensa | Tiempo de integración y video |
 
 **Estrategia 2x1:** el mismo backend sirve para P3 y EFT. La P3 se entrega ya. La EFT agrega Angular + login IDaaS + BD cloud sobre ese backend, sin rehacer Rabbit ni Kafka.
 
@@ -77,17 +77,21 @@
 - [x] `docker-compose-eft.yml` con 3 RabbitMQ + 3 ZooKeeper + 3 brokers + Kafka UI.
   - [~] No probado en Docker en este entorno.
 - [x] API REST y panel web funcional (vanilla).
-- [x] Tests y build.
+- [x] Frontend Angular en `frontend/` con login Keycloak, panel de pedidos y admin Kafka.
+- [x] Backend como resource server JWT (`SecurityConfig`, mapeo `realm_access.roles`).
+- [x] Keycloak + PostgreSQL en `docker-compose-eft.yml` y realm importable.
+- [x] Entidad, repositorio y CRUD PostgreSQL (`/api/db/pedidos`).
+- [x] Tests y build (`38` tests y `pnpm build` OK).
 
 ### 2.2 Brechas contra la rúbrica EFT
 
 | Indicador EFT | Peso | Estado | Acción |
 |---|---:|---|---|
 | Backend completo y sin errores | 11 % | [x] | Mantener `clean verify` |
-| Frontend completo y sin errores | 9 % | [ ] | Mover panel a Angular |
-| Frontend con login IDaaS | 6 % | [ ] | Keycloak + `keycloak-js` |
-| Backend valida JWT | 6 % | [ ] | `oauth2-resource-server` |
-| BD cloud con entidades/repositorios/CRUD | 6 % | [ ] | Neon Postgres + JPA |
+| Frontend completo y sin errores | 9 % | [x] | `pnpm build` OK; probar navegador |
+| Frontend con login IDaaS | 6 % | [x] | Probar Keycloak en Docker |
+| Backend valida JWT | 6 % | [x] | Probar token real de Keycloak |
+| BD cloud con entidades/repositorios/CRUD | 6 % | [x] | Local listo; cambiar `DB_URL` a Neon |
 | Clúster RabbitMQ | 8 % | [~] | Probar `docker-compose-eft.yml` |
 | Microservicios → colas Rabbit | 12 % | [x] | Ya funciona |
 | DLQ + logs | 6 % | [x] | Ya funciona |
@@ -96,6 +100,8 @@
 | Microservicios → tópicos Kafka | 10 % | [x] | Ya funciona |
 | Admin Kafka | 5 % | [x] | Ya funciona |
 | **Defensa individual (video)** | **80 % del total EFT** | [ ] | Guion + grabación |
+
+**Pendiente real EFT:** levantar el compose completo, probar login + escrituras con JWT, verificar el CRUD contra PostgreSQL, decidir si se hace el split de microservicios y grabar el video.
 
 ### 2.3 Brecha estructural: “varios microservicios”
 
@@ -114,6 +120,8 @@ Hoy es un **monolito modular** Spring Boot. La rúbrica menciona “varios micro
 ---
 
 ## 3. Plan Angular KISS (frontend EFT)
+
+> **Estado: implementado** en `frontend/` (Angular 22 standalone). Falta probarlo en navegador con Keycloak levantado.
 
 ### 3.1 Decisión
 
@@ -272,6 +280,8 @@ CorsConfigurationSource corsConfigurationSource() {
 ---
 
 ## 4. Plan BD cloud KISS (Neon Postgres)
+
+> **Estado: implementado** con PostgreSQL local en `docker-compose-eft.yml` y variables `DB_URL`/`DB_USER`/`DB_PASSWORD` para apuntar a Neon.
 
 1. Crear proyecto gratis en [Neon](https://neon.tech) o Supabase.
 2. Copiar la cadena `jdbc:postgresql://...`.

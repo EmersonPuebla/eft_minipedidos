@@ -31,17 +31,20 @@ public class PedidoService {
     private final PedidoStore store;
     private final PedidoProducer producer;
     private final KafkaPedidoProducer kafkaProducer;
+    private final PedidoDbService dbService;
     private final EventoService eventos;
 
     public PedidoService(
             PedidoStore store,
             PedidoProducer producer,
             KafkaPedidoProducer kafkaProducer,
+            PedidoDbService dbService,
             EventoService eventos) {
 
         this.store = store;
         this.producer = producer;
         this.kafkaProducer = kafkaProducer;
+        this.dbService = dbService;
         this.eventos = eventos;
     }
 
@@ -66,6 +69,14 @@ public class PedidoService {
             // Integracion P3: el mismo pedido se difunde como evento Kafka.
             // El productor no propaga errores para no romper el flujo RabbitMQ.
             kafkaProducer.publicarPedido(pedido);
+
+            // Integracion EFT: replica en PostgreSQL sin bloquear el flujo.
+            try {
+                dbService.guardar(pedido);
+            } catch (RuntimeException e) {
+                log.warn("No se pudo persistir el pedido {} en PostgreSQL: {}",
+                        id, e.getMessage());
+            }
 
             return pedido.copia();
         } catch (RuntimeException e) {

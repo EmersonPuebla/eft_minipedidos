@@ -185,6 +185,37 @@ services:
       - kafka2
       - kafka3
 
+  postgres:
+    image: postgres:16-alpine
+    container_name: minipedidos-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: minipedidos
+      POSTGRES_USER: minipedidos
+      POSTGRES_PASSWORD: minipedidos
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U minipedidos -d minipedidos"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: minipedidos-keycloak
+    restart: unless-stopped
+    command: start-dev --import-realm --hostname-strict=false
+    ports:
+      - "8180:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    volumes:
+      - ./keycloak/realm-minipedidos.json:/opt/keycloak/data/import/realm-minipedidos.json:ro
+
 volumes:
   rabbit1_data:
   rabbit2_data:
@@ -195,3 +226,4 @@ volumes:
   kafka1_data:
   kafka2_data:
   kafka3_data:
+  postgres_data:
