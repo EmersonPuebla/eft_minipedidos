@@ -41,6 +41,8 @@ Resources:
       IdentitySource:
         - "$request.header.Authorization"
       JwtConfiguration:
+        Audience:
+          - minipedidos-frontend
         Issuer: !Ref KeycloakIssuer
 
   BackendIntegration:
