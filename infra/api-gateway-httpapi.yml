@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: MiniPedidos EFT - API Gateway HTTP API con JWT de Keycloak
+
+Parameters:
+  BackendUrl:
+    Type: String
+    Description: URL publica del backend Spring Boot (sin /api final)
+  KeycloakIssuer:
+    Type: String
+    Description: Issuer del realm, por ejemplo https://keycloak.example.com/realms/minipedidos
+  FrontendOrigin:
+    Type: String
+    Description: Origen permitido por CORS, por ejemplo https://frontend.example.com
+
+Resources:
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: minipedidos-eft
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref FrontendOrigin
+        AllowHeaders:
+          - authorization
+          - content-type
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+
+  KeycloakAuthorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref HttpApi
+      Name: keycloak-jwt
+      AuthorizerType: JWT
+      IdentitySource:
+        - "$request.header.Authorization"
+      JwtConfiguration:
+        Issuer: !Ref KeycloakIssuer
+
+  BackendIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: HTTP_PROXY
+      IntegrationMethod: ANY
+      IntegrationUri: !Ref BackendUrl
+      PayloadFormatVersion: "1.0"
+
+  ApiRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "ANY /api/{proxy+}"
+      AuthorizationType: JWT
+      AuthorizerId: !Ref KeycloakAuthorizer
+      Target: !Sub "integrations/${BackendIntegration}"
+
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: prod
+      AutoDeploy: true
+
+Outputs:
+  ApiUrl:
+    Description: URL base del API Manager para configurar el frontend
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/prod"
+  ApiId:
+    Value: !Ref HttpApi

@@ -1,5 +1,7 @@
 # MiniPedidos
 
+> Versión EFT (KRaft, Keycloak, PostgreSQL, Angular y 3 colas con DLQ): ver [`README_EFT.md`](README_EFT.md).
+
 ## Equipo y créditos
 
 Proyecto desarrollado por **Emerson Puebla** ([@EmersonPuebla](https://github.com/EmersonPuebla)) y **Genesis Adasme** ([@Genesis380-hash](https://github.com/Genesis380-hash)).
