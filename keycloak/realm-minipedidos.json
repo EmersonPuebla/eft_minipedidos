@@ -8,8 +8,14 @@
   "duplicateEmailsAllowed": false,
   "roles": {
     "realm": [
-      { "name": "ADMIN", "description": "Administrador de MiniPedidos" },
-      { "name": "ESTUDIANTE", "description": "Usuario de laboratorio" }
+      {
+        "name": "ADMIN",
+        "description": "Administrador de MiniPedidos"
+      },
+      {
+        "name": "ESTUDIANTE",
+        "description": "Usuario de laboratorio"
+      }
     ]
   },
   "users": [
@@ -21,9 +27,16 @@
       "firstName": "Admin",
       "lastName": "MiniPedidos",
       "credentials": [
-        { "type": "password", "value": "admin", "temporary": false }
+        {
+          "type": "password",
+          "value": "admin",
+          "temporary": false
+        }
       ],
-      "realmRoles": ["ADMIN", "ESTUDIANTE"]
+      "realmRoles": [
+        "ADMIN",
+        "ESTUDIANTE"
+      ]
     },
     {
       "username": "estudiante",
@@ -33,9 +46,15 @@
       "firstName": "Estudiante",
       "lastName": "Duoc",
       "credentials": [
-        { "type": "password", "value": "estudiante", "temporary": false }
+        {
+          "type": "password",
+          "value": "estudiante",
+          "temporary": false
+        }
       ],
-      "realmRoles": ["ESTUDIANTE"]
+      "realmRoles": [
+        "ESTUDIANTE"
+      ]
     }
   ],
   "clients": [
@@ -50,12 +69,16 @@
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
       "redirectUris": [
+        "http://13.219.65.98:4200/*",
         "http://localhost:4200/*",
-        "http://localhost:8080/*"
+        "http://localhost:8080/*",
+        "https://currency-finance-downtown-wyoming.trycloudflare.com/*"
       ],
       "webOrigins": [
+        "http://13.219.65.98:4200",
         "http://localhost:4200",
-        "http://localhost:8080"
+        "http://localhost:8080",
+        "https://currency-finance-downtown-wyoming.trycloudflare.com"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
