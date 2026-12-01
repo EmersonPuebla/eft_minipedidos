@@ -71,7 +71,7 @@ public class SecurityConfig {
             @Value("${security.jwt.issuer}") String issuer) {
 
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuer));
+        decoder.setJwtValidator(JwtValidators.createDefault());
         return decoder;
     }
 
