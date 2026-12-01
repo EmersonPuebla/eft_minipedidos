@@ -1,15 +1,10 @@
 # ============================================================
-# MiniPedidos - Perfil EFT (Evaluacion Final Transversal)
-# - Cluster RabbitMQ de 3 nodos
-# - 3 nodos ZooKeeper + 3 brokers Kafka (replicacion 3)
-# - Kafka UI
-#
+# MiniPedidos - Perfil EFT: KRaft 3 brokers + 3 RabbitMQ + Keycloak + PostgreSQL
+# 3 nodos combinados broker+controller, 3 RabbitMQ y Kafka UI.
 # Uso:
 #   docker compose -f docker-compose-eft.yml up -d
 #   KAFKA_BOOTSTRAP_SERVERS=localhost:29092 KAFKA_REPLICAS=3 \
 #     ./mvnw spring-boot:run
-#
-# El docker-compose.yml principal (1 broker) es el de la P3.
 # ============================================================
 
 x-rabbitmq: &rabbitmq
@@ -17,32 +12,14 @@ x-rabbitmq: &rabbitmq
   restart: unless-stopped
   environment:
     RABBITMQ_ERLANG_COOKIE: minipedidos-cookie
+    RABBITMQ_DEFAULT_USER: minipedidos
+    RABBITMQ_DEFAULT_PASS: minipedidos
   healthcheck:
     test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
     interval: 10s
-    timeout: 10s
-    retries: 12
-    start_period: 30s
-
-x-kafka: &kafka
-  image: confluentinc/cp-kafka:7.6.1
-  restart: unless-stopped
-  depends_on:
-    - zookeeper1
-    - zookeeper2
-    - zookeeper3
-  environment: &kafka-env
-    KAFKA_ZOOKEEPER_CONNECT: zookeeper1:2181,zookeeper2:2181,zookeeper3:2181
-    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
-    KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
-    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
-    KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
-    KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
-    KAFKA_DEFAULT_REPLICATION_FACTOR: 3
-    KAFKA_NUM_PARTITIONS: 3
-    KAFKA_MIN_INSYNC_REPLICAS: 2
-    KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-    KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    timeout: 20s
+    retries: 20
+    start_period: 60s
 
 services:
   rabbit1:
@@ -93,83 +70,113 @@ services:
     volumes:
       - rabbit3_data:/var/lib/rabbitmq
 
-  zookeeper1:
-    image: confluentinc/cp-zookeeper:7.6.1
-    container_name: zookeeper1
-    hostname: zookeeper1
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-      ZOOKEEPER_SERVER_ID: 1
-      ZOOKEEPER_SERVERS: "zookeeper1:2888:3888;zookeeper2:2888:3888;zookeeper3:2888:3888"
-    volumes:
-      - zookeeper1_data:/var/lib/zookeeper/data
-
-  zookeeper2:
-    image: confluentinc/cp-zookeeper:7.6.1
-    container_name: zookeeper2
-    hostname: zookeeper2
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-      ZOOKEEPER_SERVER_ID: 2
-      ZOOKEEPER_SERVERS: "zookeeper1:2888:3888;zookeeper2:2888:3888;zookeeper3:2888:3888"
-    volumes:
-      - zookeeper2_data:/var/lib/zookeeper/data
-
-  zookeeper3:
-    image: confluentinc/cp-zookeeper:7.6.1
-    container_name: zookeeper3
-    hostname: zookeeper3
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-      ZOOKEEPER_SERVER_ID: 3
-      ZOOKEEPER_SERVERS: "zookeeper1:2888:3888;zookeeper2:2888:3888;zookeeper3:2888:3888"
-    volumes:
-      - zookeeper3_data:/var/lib/zookeeper/data
-
   kafka1:
-    <<: *kafka
+    image: apache/kafka:4.1.2
     container_name: kafka1
     hostname: kafka1
+    restart: unless-stopped
     ports:
-      - "29092:29092"
+      - "29092:9092"
     environment:
-      <<: *kafka-env
-      KAFKA_BROKER_ID: 1
-      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,EXTERNAL://0.0.0.0:29092
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka1:9092,EXTERNAL://localhost:29092
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka1:29093,2@kafka2:29093,3@kafka3:29093"
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENERS: "EXTERNAL://0.0.0.0:9092,INTERNAL://0.0.0.0:19092,CONTROLLER://0.0.0.0:29093"
+      KAFKA_ADVERTISED_LISTENERS: "EXTERNAL://localhost:29092,INTERNAL://kafka1:19092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes:
       - kafka1_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
 
   kafka2:
-    <<: *kafka
+    image: apache/kafka:4.1.2
     container_name: kafka2
     hostname: kafka2
+    restart: unless-stopped
     ports:
-      - "29093:29093"
+      - "29093:9092"
     environment:
-      <<: *kafka-env
-      KAFKA_BROKER_ID: 2
-      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,EXTERNAL://0.0.0.0:29093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka2:9092,EXTERNAL://localhost:29093
+      KAFKA_NODE_ID: 2
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka1:29093,2@kafka2:29093,3@kafka3:29093"
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENERS: "EXTERNAL://0.0.0.0:9092,INTERNAL://0.0.0.0:19092,CONTROLLER://0.0.0.0:29093"
+      KAFKA_ADVERTISED_LISTENERS: "EXTERNAL://localhost:29093,INTERNAL://kafka2:19092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes:
       - kafka2_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
 
   kafka3:
-    <<: *kafka
+    image: apache/kafka:4.1.2
     container_name: kafka3
     hostname: kafka3
+    restart: unless-stopped
     ports:
-      - "29094:29094"
+      - "29094:9092"
     environment:
-      <<: *kafka-env
-      KAFKA_BROKER_ID: 3
-      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,EXTERNAL://0.0.0.0:29094
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka3:9092,EXTERNAL://localhost:29094
+      KAFKA_NODE_ID: 3
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka1:29093,2@kafka2:29093,3@kafka3:29093"
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENERS: "EXTERNAL://0.0.0.0:9092,INTERNAL://0.0.0.0:19092,CONTROLLER://0.0.0.0:29093"
+      KAFKA_ADVERTISED_LISTENERS: "EXTERNAL://localhost:29094,INTERNAL://kafka3:19092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes:
       - kafka3_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
 
   kafka-ui:
     image: provectuslabs/kafka-ui:v0.7.2
@@ -179,12 +186,19 @@ services:
       - "8081:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: minipedidos-eft
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9092,kafka3:9092
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:19092,kafka2:19092,kafka3:19092
+      JAVA_OPTS: "-Xmx256m"
     depends_on:
-      - kafka1
-      - kafka2
-      - kafka3
+      kafka1:
+        condition: service_healthy
+      kafka2:
+        condition: service_healthy
+      kafka3:
+        condition: service_healthy
 
+  # ============================================================
+  # EFT: base de datos PostgreSQL e IDaaS Keycloak
+  # ============================================================
   postgres:
     image: postgres:16-alpine
     container_name: minipedidos-postgres
@@ -216,13 +230,11 @@ services:
     volumes:
       - ./keycloak/realm-minipedidos.json:/opt/keycloak/data/import/realm-minipedidos.json:ro
 
+
 volumes:
   rabbit1_data:
   rabbit2_data:
   rabbit3_data:
-  zookeeper1_data:
-  zookeeper2_data:
-  zookeeper3_data:
   kafka1_data:
   kafka2_data:
   kafka3_data:

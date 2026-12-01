@@ -52,6 +52,25 @@ public class PedidoProducer {
                 postProcessor
         );
 
+        // EFT: copia al exchange topic para auditoria y notificaciones.
+        // No debe romper el flujo principal si la topologia EFT no esta lista.
+        try {
+            String routing = esPedidoConError(pedido)
+                    ? RabbitMQConfig.ROUTING_NOTIFICACIONES
+                    : "pedido.creado";
+            rabbitTemplate.convertAndSend(
+                    RabbitMQConfig.EXCHANGE_TOPIC,
+                    routing,
+                    pedido,
+                    postProcessor
+            );
+            log.info("Copia EFT publicada en {} con routingKey={}",
+                    RabbitMQConfig.EXCHANGE_TOPIC, routing);
+        } catch (Exception e) {
+            log.warn("No se pudo publicar la copia EFT en {}: {}",
+                    RabbitMQConfig.EXCHANGE_TOPIC, e.getMessage());
+        }
+
         log.info("Pedido enviado a RabbitMQ: id={}, messageId={}, cliente={}",
                 pedido.getPedidoId(), messageId, pedido.getCliente());
 
@@ -68,5 +87,23 @@ public class PedidoProducer {
                 ));
 
         return messageId;
+    }
+
+    /**
+     * Los pedidos de demostracion con error conocido se enrutan tambien a la
+     * cola de notificaciones. El resto va solo a auditoria.
+     */
+    private boolean esPedidoConError(Pedido pedido) {
+        if (pedido == null) {
+            return false;
+        }
+        String tipo = pedido.getTipoError();
+        if (tipo != null && !tipo.isBlank()) {
+            return true;
+        }
+        String cliente = pedido.getCliente();
+        return cliente != null
+                && ("error".equalsIgnoreCase(cliente.trim())
+                || "temporal".equalsIgnoreCase(cliente.trim()));
     }
 }

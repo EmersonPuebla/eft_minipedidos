@@ -1,14 +1,13 @@
 package com.minipedidos.controller;
 
 import com.minipedidos.service.KafkaAdminService;
+import com.minipedidos.service.KafkaConsumidorService;
 import org.apache.kafka.common.errors.InvalidConfigurationException;
 import org.apache.kafka.common.errors.TopicExistsException;
 import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,12 +35,15 @@ import java.util.concurrent.ExecutionException;
 public class KafkaAdminController {
 
     private final KafkaAdminService servicio;
+    private final KafkaConsumidorService consumidores;
     private final String tokenAdministrativo;
 
     public KafkaAdminController(
             KafkaAdminService servicio,
+            KafkaConsumidorService consumidores,
             @Value("${demo.kafka.admin-token:minipedidos-admin}") String tokenAdministrativo) {
         this.servicio = servicio;
+        this.consumidores = consumidores;
         this.tokenAdministrativo = tokenAdministrativo;
     }
 
@@ -90,6 +92,21 @@ public class KafkaAdminController {
         } catch (Exception e) {
             return manejarError(e);
         }
+    }
+
+    @GetMapping("/consumidores/estado")
+    public ResponseEntity<?> estadoConsumidores() {
+        return ResponseEntity.ok(consumidores.estado());
+    }
+
+    @PostMapping("/consumidores/pausar")
+    public ResponseEntity<?> pausarConsumidores() {
+        return ResponseEntity.ok(consumidores.pausar());
+    }
+
+    @PostMapping("/consumidores/reanudar")
+    public ResponseEntity<?> reanudarConsumidores() {
+        return ResponseEntity.ok(consumidores.reanudar());
     }
 
     @GetMapping("/brokers")
@@ -224,20 +241,34 @@ public class KafkaAdminController {
         }
     }
 
+    public record FailoverSolicitud(String topico, Integer particion) {
+    }
+
+    @PostMapping("/failover")
+    public ResponseEntity<?> failover(@RequestBody FailoverSolicitud solicitud) {
+        if (solicitud == null || solicitud.topico() == null
+                || solicitud.particion() == null) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Debe indicar topico y particion."));
+        }
+        try {
+            return ResponseEntity.ok(
+                    servicio.failoverLider(solicitud.topico(), solicitud.particion()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return manejarError(e);
+        }
+    }
+
     // ------------------------------------------------------------------
     // Utilidades
     // ------------------------------------------------------------------
 
     private ResponseEntity<?> verificarToken(String tokenRecibido) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean adminAutenticado = auth != null
-                && auth.isAuthenticated()
-                && auth.getAuthorities().stream()
-                        .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-
-        if (adminAutenticado) {
-            return null;
-        }
         if (tokenAdministrativo == null || tokenAdministrativo.isBlank()) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("error", "La administracion no esta configurada."));

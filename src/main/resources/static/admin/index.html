@@ -5,15 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MiniPedidos · Administración Kafka</title>
     <link rel="stylesheet" href="css/estilos.css">
+    <script src="js/chart.umd.min.js" defer></script>
     <script src="js/admin-kafka.js" defer></script>
 </head>
 <body>
 <main>
     <section class="acciones" aria-label="Acciones de Kafka">
         <div class="grupo">
-            <a href="/">← Panel de colas</a>
-            <a href="http://localhost:8081" target="_blank" rel="noreferrer">Kafka UI</a>
-            <a href="http://localhost:15672" target="_blank" rel="noreferrer">RabbitMQ</a>
+            <a href="/" target="_top">← Panel de colas</a>
+            <a id="link-kafka-ui-admin" href="#" target="_blank" rel="noreferrer">Kafka UI</a>
+            <a id="link-rabbit-ui-admin" href="#" target="_blank" rel="noreferrer">RabbitMQ</a>
         </div>
     </section>
 
@@ -118,6 +119,95 @@
             </table>
         </div>
         <pre id="detalle-resultados" class="mono"></pre>
+    </details>
+
+    <details class="mapa-kafka" open>
+        <summary>Mapa en vivo · Productor → Brokers → Consumer</summary>
+        <div class="mapa-acciones">
+            <button type="button" id="btn-mapa-prueba">Enviar pedido de prueba</button>
+            <button type="button" id="btn-mapa-refrescar" class="secundario">Actualizar mapa</button>
+            <select id="mapa-particion" aria-label="Partición para simular failover">
+                <option value="">Cargando particiones…</option>
+            </select>
+            <button type="button" id="btn-mapa-failover" class="secundario">Failover real (15 s)</button>
+            <button type="button" id="btn-mapa-consumidores" class="secundario">Pausar consumidores</button>
+            <span id="mapa-estado" class="description">Esperando eventos…</span>
+        </div>
+
+        <div class="mapa" id="mapa-kafka">
+            <div class="mapa-nodo productor" id="mapa-productor">
+                <strong>Productor</strong>
+                <small>Publica el evento</small>
+            </div>
+            <div class="mapa-flecha">→</div>
+            <div class="mapa-cluster" id="mapa-cluster">
+                <div class="mapa-cluster-titulo">Clúster KRaft</div>
+                <div class="mapa-brokers" id="mapa-brokers">
+                    <p class="description">Cargando brokers…</p>
+                </div>
+            </div>
+            <div class="mapa-flecha">→</div>
+            <div class="mapa-nodo consumidor" id="mapa-consumidor">
+                <strong>Consumer (dashboard)</strong>
+                <small id="mapa-consumidor-detalle">Dashboard y bitácora</small>
+            </div>
+        </div>
+
+        <div class="leyenda-kafka">
+            <table>
+                <thead>
+                <tr><th>Cheat sheet</th><th>Significado</th></tr>
+                </thead>
+                <tbody>
+                <tr><td>👑 B1</td><td>líder de la partición</td></tr>
+                <tr><td>gris</td><td>réplica, no lidera</td></tr>
+                <tr><td>controller</td><td>coordina el clúster</td></tr>
+                <tr><td>DETENIDO</td><td>broker caído, no desaparece</td></tr>
+                <tr><td>offset</td><td>mensajes procesados</td></tr>
+                <tr><td>lag</td><td>pendientes; crece al pausar</td></tr>
+                <tr><td>✉</td><td>evento en viaje</td></tr>
+                <tr><td>1 pedido</td><td>varios eventos: creado, procesado, error…</td></tr>
+                <tr><td>pausa</td><td>la carta espera en la partición</td></tr>
+                <tr><td>failover</td><td>detiene el líder 15 s</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
+
+    <details class="flujo-kafka consumidor-dashboard" open>
+        <summary>Consumer (dashboard) · eventos y métricas</summary>
+        <p class="description">
+            Este es el consumidor que lee los eventos de Kafka y los convierte en
+            bitácora, métricas y estado para el panel.
+        </p>
+
+        <div class="dashboard-kafka">
+            <div class="chart-card">
+                <canvas id="grafico-eventos"></canvas>
+            </div>
+            <div class="kpis">
+                <div><span>Eventos Kafka</span><strong id="kpi-total">0</strong></div>
+                <div><span>Procesados</span><strong id="kpi-procesados">0</strong></div>
+                <div><span>Fallidos</span><strong id="kpi-fallidos">0</strong></div>
+                <div><span>Reintentos</span><strong id="kpi-reintentos">0</strong></div>
+            </div>
+        </div>
+
+        <div class="bitacora">
+            <div class="bitacora-cabecera">
+                <h3>Bitácora reciente</h3>
+                <button type="button" id="btn-refrescar-bitacora" class="secundario">
+                    Actualizar
+                </button>
+            </div>
+            <div id="eventos-kafka" class="eventos-kafka"></div>
+        </div>
+
+        <p class="description">
+            <strong>ISR</strong> son las copias que están sincronizadas con el líder.
+            Si dice <span class="mono">1, 2, 3</span>, las tres réplicas están al día.
+            Si falta una, esa copia está atrasada.
+        </p>
     </details>
 
     <details class="status-log">
