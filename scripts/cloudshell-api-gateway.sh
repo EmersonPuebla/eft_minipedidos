@@ -28,6 +28,17 @@ echo
 aws sts get-caller-identity >/dev/null
 curl -fsSL "$TEMPLATE_URL" -o /tmp/minipedidos-api-gateway.yml
 
+# Si el stack quedo en rollback, CloudFormation no permite actualizarlo.
+ESTADO=$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK_NAME" \
+  --query "Stacks[0].StackStatus" --output text 2>/dev/null || echo "NO_EXISTE")
+
+if [[ "$ESTADO" == *"ROLLBACK"* ]]; then
+  echo "El stack esta en $ESTADO; eliminando antes de reintentar..."
+  aws cloudformation delete-stack --region "$REGION" --stack-name "$STACK_NAME"
+  aws cloudformation wait stack-delete-complete --region "$REGION" --stack-name "$STACK_NAME"
+  echo "Stack eliminado."
+fi
+
 echo "Desplegando CloudFormation..."
 aws cloudformation deploy \
   --region "$REGION" \
@@ -37,7 +48,16 @@ aws cloudformation deploy \
     BackendUrl="$BACKEND_URL" \
     KeycloakIssuer="$KEYCLOAK_ISSUER" \
     FrontendOrigin="$FRONTEND_ORIGIN" \
-  --no-fail-on-empty-changeset
+  --no-fail-on-empty-changeset || {
+    echo
+    echo "=== ERROR: eventos CREATE_FAILED ==="
+    aws cloudformation describe-stack-events \
+      --region "$REGION" \
+      --stack-name "$STACK_NAME" \
+      --query "StackEvents[?ResourceStatus=='CREATE_FAILED'].[LogicalResourceId,ResourceStatusReason]" \
+      --output table || true
+    exit 1
+  }
 
 API_URL=$(aws cloudformation describe-stacks \
   --region "$REGION" \
