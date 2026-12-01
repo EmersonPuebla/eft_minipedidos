@@ -51,7 +51,7 @@ Resources:
       ApiId: !Ref HttpApi
       IntegrationType: HTTP_PROXY
       IntegrationMethod: ANY
-      IntegrationUri: !Ref BackendUrl
+      IntegrationUri: !Sub "${BackendUrl}/api/{proxy}"
       PayloadFormatVersion: "1.0"
 
   ApiRoute:
