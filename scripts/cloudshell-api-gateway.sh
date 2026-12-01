@@ -13,9 +13,9 @@ set -euo pipefail
 
 REGION="${AWS_REGION:-us-east-1}"
 STACK_NAME="${STACK_NAME:-minipedidos-eft-api}"
-BACKEND_URL="${BACKEND_URL:-https://currency-finance-downtown-wyoming.trycloudflare.com}"
-KEYCLOAK_ISSUER="${KEYCLOAK_ISSUER:-https://remarkable-dolls-breakdown-cluster.trycloudflare.com/realms/minipedidos}"
-FRONTEND_ORIGIN="${FRONTEND_ORIGIN:-https://currency-finance-downtown-wyoming.trycloudflare.com}"
+BACKEND_URL="${BACKEND_URL:-https://api.13-219-65-98.sslip.io}"
+KEYCLOAK_ISSUER="${KEYCLOAK_ISSUER:-https://keycloak.13-219-65-98.sslip.io/realms/minipedidos}"
+FRONTEND_ORIGIN="${FRONTEND_ORIGIN:-https://app.13-219-65-98.sslip.io}"
 TEMPLATE_URL="${TEMPLATE_URL:-https://raw.githubusercontent.com/EmersonPuebla/eft_minipedidos/main/infra/api-gateway-httpapi.yml}"
 
 echo "== MiniPedidos EFT / API Gateway =="
