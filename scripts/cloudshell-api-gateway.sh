@@ -26,7 +26,7 @@ echo "Frontend: $FRONTEND_ORIGIN"
 echo
 
 aws sts get-caller-identity >/dev/null
-curl -fsSL "$TEMPLATE_URL" -o /tmp/minipedidos-api-gateway.yml
+curl -fsSL "${TEMPLATE_URL}?v=$(date +%s)" -o /tmp/minipedidos-api-gateway.yml
 
 # Si el stack quedo en rollback, CloudFormation no permite actualizarlo.
 ESTADO=$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK_NAME" \
