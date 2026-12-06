@@ -84,7 +84,7 @@
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://app.13-219-65-98.sslip.io/* http://localhost:4200/*"
+        "post.logout.redirect.uris": "+"
       },
       "protocolMappers": [
         {
