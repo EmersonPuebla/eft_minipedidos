@@ -13,8 +13,8 @@
         "description": "Administrador de MiniPedidos"
       },
       {
-        "name": "ESTUDIANTE",
-        "description": "Usuario de laboratorio"
+        "name": "OPERADOR",
+        "description": "Acceso solo a Kafka"
       }
     ]
   },
@@ -34,26 +34,25 @@
         }
       ],
       "realmRoles": [
-        "ADMIN",
-        "ESTUDIANTE"
+        "ADMIN"
       ]
     },
     {
-      "username": "estudiante",
+      "username": "operador",
       "enabled": true,
-      "email": "estudiante@minipedidos.local",
+      "email": "operador@minipedidos.local",
       "emailVerified": true,
-      "firstName": "Estudiante",
-      "lastName": "Duoc",
+      "firstName": "Operador",
+      "lastName": "MiniPedidos",
       "credentials": [
         {
           "type": "password",
-          "value": "estudiante",
+          "value": "operador",
           "temporary": false
         }
       ],
       "realmRoles": [
-        "ESTUDIANTE"
+        "OPERADOR"
       ]
     }
   ],
