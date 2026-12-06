@@ -63,6 +63,14 @@ Resources:
       AuthorizerId: !Ref KeycloakAuthorizer
       Target: !Sub "integrations/${BackendIntegration}"
 
+  OptionsRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: "OPTIONS /api/{proxy+}"
+      AuthorizationType: NONE
+      Target: !Sub "integrations/${BackendIntegration}"
+
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:
