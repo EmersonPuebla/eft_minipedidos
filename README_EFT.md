@@ -61,7 +61,7 @@ Credenciales de laboratorio:
 
 ```text
 RabbitMQ: minipedidos / minipedidos
-Keycloak: admin / admin
+Keycloak: keycloak-admin / keycloak-admin
 Usuario de aplicación: admin / admin
 ```
 
