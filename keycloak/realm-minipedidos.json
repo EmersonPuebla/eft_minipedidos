@@ -10,11 +10,15 @@
     "realm": [
       {
         "name": "ADMIN",
-        "description": "Administrador de MiniPedidos"
+        "description": "Acceso completo al sistema"
       },
       {
-        "name": "OPERADOR",
-        "description": "Acceso solo a Kafka"
+        "name": "RABBIT_ACCESS",
+        "description": "Acceso al panel y operaciones RabbitMQ"
+      },
+      {
+        "name": "KAFKA_ACCESS",
+        "description": "Acceso al panel y operaciones Kafka"
       }
     ]
   },
@@ -34,7 +38,9 @@
         }
       ],
       "realmRoles": [
-        "ADMIN"
+        "ADMIN",
+        "RABBIT_ACCESS",
+        "KAFKA_ACCESS"
       ]
     },
     {
@@ -52,7 +58,7 @@
         }
       ],
       "realmRoles": [
-        "OPERADOR"
+        "KAFKA_ACCESS"
       ]
     }
   ],
