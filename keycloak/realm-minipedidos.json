@@ -19,6 +19,10 @@
       {
         "name": "KAFKA_ACCESS",
         "description": "Acceso al panel y operaciones Kafka"
+      },
+      {
+        "name": "KEYCLOAK_ACCESS",
+        "description": "Acceso al panel de administracion de Keycloak"
       }
     ]
   },
@@ -40,7 +44,8 @@
       "realmRoles": [
         "ADMIN",
         "RABBIT_ACCESS",
-        "KAFKA_ACCESS"
+        "KAFKA_ACCESS",
+        "KEYCLOAK_ACCESS"
       ]
     },
     {
