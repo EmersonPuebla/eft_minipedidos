@@ -54,6 +54,7 @@ public class RabbitMQConfig {
     public static final String DLX_AUDITORIA = "pedidos.auditoria.dlx";
     public static final String COLA_AUDITORIA_DLQ = "pedidos.auditoria.dlq";
     public static final String ROUTING_AUDITORIA = "pedido.#";
+    public static final String ROUTING_AUDITORIA_DEMO = "pedido.creado";
     public static final String ROUTING_AUDITORIA_ERROR = "auditoria.error";
 
     public static final String COLA_NOTIFICACIONES = "pedidos.notificaciones";

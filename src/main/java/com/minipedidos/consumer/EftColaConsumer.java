@@ -41,6 +41,11 @@ public class EftColaConsumer {
             String cuerpo = new String(message.getBody(), StandardCharsets.UTF_8);
             String resumen = cuerpo.length() > 240 ? cuerpo.substring(0, 240) + "..." : cuerpo;
 
+            if (cuerpo.contains("forzarDlq")) {
+                throw new IllegalStateException(
+                        "Fallo forzado para demostrar la DLQ de " + cola);
+            }
+
             log.info("EFT cola={} messageId={} cuerpo={}",
                     cola, message.getMessageProperties().getMessageId(), resumen);
             eventos.publicar("EFT_COLA_CONSUMIDA",
